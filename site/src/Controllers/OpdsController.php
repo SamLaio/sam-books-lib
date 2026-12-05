@@ -63,6 +63,10 @@ final class OpdsController
             }
 
             if ($feed === 'download') {
+                if (!$visibility['can_download']) {
+                    throw new HttpException(403, Lang::t('error.download_forbidden'));
+                }
+
                 $bookId = $this->readBookId($query);
                 $this->assertBookVisible($bookId, $visibility);
                 $format = trim((string) ($query['format'] ?? ''));
@@ -165,6 +169,7 @@ final class OpdsController
         return [
             'hidden_authors' => $hiddenAuthors,
             'hidden_tags' => $hiddenTags,
+            'can_download' => $this->authService->canDownload($user),
             'key' => hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: ''),
         ];
     }
@@ -242,7 +247,7 @@ final class OpdsController
         if ($attachment) {
             $name = (string) ($asset['name'] ?? 'download.bin');
             header('Content-Disposition: ' . $this->buildAttachmentDisposition($name));
-            header('Cache-Control: private, max-age=3600');
+            header('Cache-Control: private, no-store');
         } else {
             header('Cache-Control: public, max-age=3600');
         }

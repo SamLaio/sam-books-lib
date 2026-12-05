@@ -244,6 +244,7 @@ final class CatalogController
             $viewData['rows'] = $this->buildRows(
                 $rows,
                 $urlGenerator,
+                $authService->canDownload($currentUser),
                 (bool) $viewData['canSendBookByEmail'],
                 $currentCatalogUrl
             );
@@ -281,6 +282,7 @@ final class CatalogController
     private function buildRows(
         array $rows,
         CatalogUrlGenerator $urlGenerator,
+        bool $canDownload,
         bool $canSendBookByEmail,
         string $currentCatalogUrl
     ): array
@@ -297,7 +299,7 @@ final class CatalogController
             $sendTooLarge = $canSendBookByEmail && ($row['file_size_bytes'] ?? 0) > SendBookController::MAX_ATTACHMENT_BYTES;
             $baseRow = $row + [
                 'send_too_large' => $sendTooLarge,
-                'download_url' => isset($row['id']) ? 'download.php?id=' . (int) $row['id'] : null,
+                'download_url' => $canDownload && isset($row['id']) ? 'download.php?id=' . (int) $row['id'] : null,
                 'send_url' => $canSendBookByEmail && !$sendTooLarge && isset($row['id']) ? 'send.php?id=' . (int) $row['id'] : null,
                 'read_url' => (isset($row['id']) && $this->hasReadableBook($row))
                     ? 'reader.php?id=' . (int) $row['id'] . '&back=' . rawurlencode($currentCatalogUrl)

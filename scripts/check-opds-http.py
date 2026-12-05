@@ -27,7 +27,7 @@ def main():
     print(result.stdout.strip())
     root = pathlib.Path(re.search(r'Fixtures: (.+)', result.stdout).group(1).strip())
     shutil.copytree(REPO / 'site/src', root / 'src')
-    for name in ['bootstrap.php', 'opds.php']:
+    for name in ['bootstrap.php', 'opds.php', 'download.php', 'book.php']:
         shutil.copy2(REPO / 'site' / name, root / name)
     (root / 'books/test.epub').write_bytes(b'OPDS fixture')
     with sqlite3.connect(root / 'data/index.sqlite') as database:
@@ -39,11 +39,19 @@ def main():
     )
     seeded = subprocess.run(['php', '-r',
         'require $argv[1]."/bootstrap.php"; $a=new Calibre\\Services\\AuthService($argv[1]);'
-        '$a->ensureBootstrapUserSeeded(); echo json_encode(["token"=>$a->rotateApiToken(1)]);', str(root)],
+        '$a->ensureBootstrapUserSeeded(); $a->createUser("restricted","Fixture-password1","", "user", true, true, false);'
+        '$a->adminUpdateUser(1,1,"opds-test","",null,true,true,false);'
+        'echo json_encode(["token"=>$a->rotateApiToken(1),"restricted"=>$a->rotateApiToken(2)]);', str(root)],
         capture_output=True, text=True, check=True)
-    token = json.loads(seeded.stdout)['token']
+    tokens = json.loads(seeded.stdout)
+    token = tokens['token']
     (root / 'router.php').write_text(
         '<?php $p=parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH); '
+        'if(in_array($p, ["/download.php", "/book.php"], true)) { '
+        'require __DIR__."/bootstrap.php"; '
+        '$auth = new Calibre\\Services\\AuthService(__DIR__); '
+        '$auth->login($_SERVER["PHP_AUTH_USER"] ?? "", $_SERVER["PHP_AUTH_PW"] ?? ""); '
+        'require __DIR__.$p; return; } '
         'if(str_starts_with($p,"/opds/")) { $_GET["opds_path"]=substr($p,6); } '
         'require __DIR__."/opds.php";', encoding='utf-8'
     )
@@ -115,6 +123,21 @@ def main():
                     request(prefix + query, headers, method='HEAD', status=status)
                 request(prefix, headers, method='POST', status=405)
                 request(prefix + '/download/1/epub', headers, method='POST', status=405)
+            restricted_basic = {'Authorization': 'Basic ' + base64.b64encode(b'restricted:Fixture-password1').decode()}
+            for prefix, headers in [('/opds', restricted_basic), ('/opds/' + tokens['restricted'], {})]:
+                request(prefix + '/books', headers)
+                for method in ['GET', 'HEAD']:
+                    request(prefix + f'/download/{book_id}/epub', headers, method=method, status=403)
+            for headers, allowed in [(basic, True), (restricted_basic, False)]:
+                body, _ = request(f'/book.php?id={book_id}', headers, xml=False)
+                details = json.loads(body)
+                assert details['download_url'] == (f'download.php?id={book_id}' if allowed else None)
+                for method in ['GET', 'HEAD']:
+                    body, response_headers = request(f'/download.php?id={book_id}', headers, method=method,
+                                                     status=200 if allowed else 403, xml=False)
+                    if allowed and method == 'GET':
+                        assert body == b'OPDS fixture'
+                        assert 'no-store' in response_headers['Cache-Control']
             # The non-token and token roots identify the same catalog.
             a, _ = request('/opds', basic)
             b, _ = request('/opds/' + token)

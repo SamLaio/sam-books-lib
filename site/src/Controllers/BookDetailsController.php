@@ -56,7 +56,7 @@ final class BookDetailsController
     private function applyActionUrls(array $details, $back = null): array
     {
         $bookId = isset($details['id']) ? (int) $details['id'] : 0;
-        $details['download_url'] = $bookId > 0 ? 'download.php?id=' . $bookId : null;
+        $details['download_url'] = null;
         $details['send_url'] = null;
         $details['read_url'] = $this->appendBackToReadUrl($details['read_url'] ?? null, $back);
 
@@ -67,6 +67,9 @@ final class BookDetailsController
         $scanService = new ScanService($this->appRoot);
         $authService = new AuthService($this->appRoot, $scanService);
         $currentUser = $authService->getCurrentUser();
+        if ($authService->canDownload($currentUser)) {
+            $details['download_url'] = 'download.php?id=' . $bookId;
+        }
         $currentUserEmail = is_array($currentUser) ? trim((string) ($currentUser['email'] ?? '')) : '';
         $canSendBookByEmail = $currentUserEmail !== ''
             && filter_var($currentUserEmail, FILTER_VALIDATE_EMAIL) !== false

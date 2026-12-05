@@ -11,6 +11,7 @@ use Calibre\LibraryIndex;
 use Calibre\ScanService;
 use Calibre\Services\OpdsAssetService;
 use Calibre\Services\AuthService;
+use Calibre\Support\Lang;
 use Calibre\Support\OpdsErrorResponse;
 
 /**
@@ -51,7 +52,7 @@ function streamOpdsAsset(array $asset, string $requestMethod, bool $attachment, 
 
     if ($attachment) {
         header('Content-Disposition: ' . buildOpdsAttachmentDisposition((string) ($asset['name'] ?? 'download.bin')));
-        header('Cache-Control: private, max-age=3600');
+        header('Cache-Control: private, no-store');
     } else {
         header('Cache-Control: public, max-age=3600');
     }
@@ -102,6 +103,7 @@ function handleOpdsAssetShortcut(array $server, array $query, AuthService $authS
         emitOpdsAuthError(400, 'OPDS Error', 'Invalid book id.');
     }
 
+    $feed = strtolower(trim((string) ($query['feed'] ?? 'index')));
     $scanService = new ScanService(__DIR__);
     $index = new LibraryIndex($scanService->getSqlitePath());
     try {
@@ -113,6 +115,10 @@ function handleOpdsAssetShortcut(array $server, array $query, AuthService $authS
             $user = $authService->getUserById((int) $userId);
         } else {
             $user = $authService->getCurrentUser();
+        }
+
+        if ($feed === 'download' && !$authService->canDownload($user)) {
+            throw new HttpException(403, Lang::t('error.download_forbidden'));
         }
 
         if (!$index->isBookVisible(
@@ -127,7 +133,6 @@ function handleOpdsAssetShortcut(array $server, array $query, AuthService $authS
     }
 
     $assetService = new OpdsAssetService(__DIR__, $scanService);
-    $feed = strtolower(trim((string) ($query['feed'] ?? 'index')));
     if ($feed === 'cover') {
         streamOpdsAsset($assetService->resolveCoverByBookId((int) $bookId), $requestMethod, false, $scanService);
     }

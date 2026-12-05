@@ -116,6 +116,10 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
               <input type="checkbox" name="send_enabled" value="1" checked>
               <?= $escape($t('admin.send_enabled')) ?>
             </label>
+            <label>
+              <input type="checkbox" name="download_enabled" value="1" checked>
+              <?= $escape($t('admin.download_enabled')) ?>
+            </label>
             <button type="submit"><?= $escape($t('admin.create_user')) ?></button>
           </form>
 
@@ -166,25 +170,24 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                     <input type="email" name="target_email" value="<?= $escape($managedEmail) ?>" placeholder="<?= $escape($t('settings.email_placeholder')) ?>">
                   </label>
 
-                  <div class="admin-user-mobile-dialog__field">
-                    <span><?= $escape($t('admin.enabled_status')) ?></span>
+                  <div class="admin-user-mobile-dialog__status">
                     <?php if ($managedIsDefault): ?>
-                      <div class="admin-user-mobile-dialog__toggle-row">
-                        <span><?= $escape($t('admin.fixed_enabled')) ?></span>
-                        <input type="hidden" name="target_enabled" value="1">
-                      </div>
+                      <input type="hidden" name="target_enabled" value="1">
                     <?php else: ?>
-                      <input type="hidden" name="target_enabled" value="0">
-                      <label class="admin-user-mobile-dialog__toggle-row">
-                        <input type="checkbox" name="target_enabled" value="1" <?= $managedEnabled ? 'checked' : '' ?>>
-                        <span><?= $escape($t('common.enabled')) ?></span>
-                      </label>
+                      <div class="admin-user-mobile-dialog__field">
+                        <span><?= $escape($t('admin.enabled_status')) ?></span>
+                        <input type="hidden" name="target_enabled" value="0">
+                        <label class="admin-user-mobile-dialog__toggle-row">
+                          <input type="checkbox" name="target_enabled" value="1" <?= $managedEnabled ? 'checked' : '' ?>>
+                          <span><?= $escape($t('common.enabled')) ?></span>
+                        </label>
+                      </div>
                     <?php endif; ?>
-                  </div>
 
-                  <div class="admin-user-mobile-dialog__field">
-                    <span><?= $escape($t('admin.failed_login_attempts_label')) ?></span>
-                    <small><?= $escape($t('admin.failed_login_attempts', ['count' => (string) $managedFailedAttempts])) ?></small>
+                    <div class="admin-user-mobile-dialog__field">
+                      <span><?= $escape($t('admin.failed_login_attempts_label')) ?></span>
+                      <small><?= $escape($t('admin.failed_login_attempts', ['count' => (string) $managedFailedAttempts])) ?></small>
+                    </div>
                   </div>
 
                   <label class="admin-user-mobile-dialog__toggle-row">
@@ -192,10 +195,19 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                     <span><?= $escape($t('admin.send_enabled')) ?></span>
                   </label>
 
-                  <div class="admin-user-mobile-dialog__actions">
+                  <?php if (!$managedIsDefault): ?>
+                    <label class="admin-user-mobile-dialog__toggle-row">
+                      <input type="checkbox" name="target_download_enabled" value="1" <?= (int) ($managed['download_enabled'] ?? 1) === 1 ? 'checked' : '' ?>>
+                      <span><?= $escape($t('admin.download_enabled')) ?></span>
+                    </label>
+                  <?php endif; ?>
+
+                  <div class="admin-user-actions admin-user-mobile-dialog__actions<?= $managedIsDefault ? ' admin-user-actions--default' : '' ?>">
                     <button type="submit"><?= $escape($t('common.update')) ?></button>
                     <button type="button" data-library-dialog-open="<?= $escape($libraryDialogId) ?>"><?= $escape($t('admin.library_settings')) ?></button>
-                    <?php if (!$managedIsDefault): ?>
+                    <?php if ($managedIsDefault): ?>
+                      <span class="admin-user-actions__note"><?= $escape($t('admin.default_admin')) ?></span>
+                    <?php else: ?>
                       <button type="submit" form="admin-user-mobile-delete-<?= $managedId ?>" class="button-danger"><?= $escape($t('common.delete')) ?></button>
                     <?php endif; ?>
                   </div>
@@ -267,6 +279,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                   <th><?= $escape($t('common.email')) ?></th>
                   <th><?= $escape($t('common.enabled')) ?></th>
                   <th><?= $escape($t('admin.send_enabled')) ?></th>
+                  <th><?= $escape($t('admin.download_enabled')) ?></th>
                   <th><?= $escape($t('admin.failed_login_attempts_label')) ?></th>
                   <th><?= $escape($t('common.actions')) ?></th>
                 </tr>
@@ -296,9 +309,6 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                         <input type="hidden" name="target_enabled" value="<?= $managedIsDefault ? '1' : '0' ?>">
                       </form>
                       <input form="<?= $escape($formId) ?>" type="text" name="target_username" value="<?= $escape($managedUsername) ?>" required>
-                      <?php if ($managedIsDefault): ?>
-                        <div class="book-version-note"><?= $escape($t('admin.default_admin')) ?></div>
-                      <?php endif; ?>
                     </td>
                     <td>
                       <input form="<?= $escape($formId) ?>" type="password" name="target_password" placeholder="<?= $escape($t('admin.update_password')) ?>">
@@ -317,14 +327,21 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                       <input form="<?= $escape($formId) ?>" type="checkbox" name="target_send_enabled" value="1" aria-label="<?= $escape($t('admin.send_enabled')) ?>" <?= (int) ($managed['send_enabled'] ?? 1) === 1 ? 'checked' : '' ?>>
                     </td>
                     <td>
+                      <?php if ($managedIsDefault): ?>
+                        <span><?= $escape($t('admin.fixed_enabled')) ?></span>
+                      <?php else: ?>
+                        <input form="<?= $escape($formId) ?>" type="checkbox" name="target_download_enabled" value="1" aria-label="<?= $escape($t('admin.download_enabled')) ?>" <?= (int) ($managed['download_enabled'] ?? 1) === 1 ? 'checked' : '' ?>>
+                      <?php endif; ?>
+                    </td>
+                    <td>
                       <?= $escape($t('admin.failed_login_attempts', ['count' => (string) $managedFailedAttempts])) ?>
                     </td>
                     <td>
-                      <div class="admin-user-actions">
+                      <div class="admin-user-actions<?= $managedIsDefault ? ' admin-user-actions--default' : '' ?>">
                         <button form="<?= $escape($formId) ?>" type="submit"><?= $escape($t('common.update')) ?></button>
                         <button type="button" data-library-dialog-open="<?= $escape($libraryDialogId) ?>"><?= $escape($t('admin.library_settings')) ?></button>
                         <?php if ($managedIsDefault): ?>
-                          <span class="admin-user-actions__note"><?= $escape($t('admin.not_deletable')) ?></span>
+                          <span class="admin-user-actions__note"><?= $escape($t('admin.default_admin')) ?></span>
                         <?php else: ?>
                           <button type="submit" form="admin-user-delete-<?= $managedId ?>" class="button-danger"><?= $escape($t('common.delete')) ?></button>
                         <?php endif; ?>

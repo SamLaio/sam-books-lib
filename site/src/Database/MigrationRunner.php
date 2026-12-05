@@ -559,6 +559,13 @@ final class MigrationRunner
                     );
                 },
             ],
+            [
+                'name' => '202605030006_add_user_download_permission',
+                'signature' => 'add_user_download_permission_v1',
+                'up' => function (\PDO $pdo): void {
+                    $this->ensureColumn($pdo, 'users', 'download_enabled', 'INTEGER NOT NULL DEFAULT 1');
+                },
+            ],
         ];
     }
 

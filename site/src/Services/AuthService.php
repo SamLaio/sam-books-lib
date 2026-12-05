@@ -280,7 +280,7 @@ final class AuthService
         }
 
         $stmt = $this->getPdo()->prepare(
-            'SELECT id, username, email, role, is_enabled, send_enabled, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, hidden_authors, hidden_tags, created_at, updated_at
+            'SELECT id, username, email, role, is_enabled, send_enabled, download_enabled, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, hidden_authors, hidden_tags, created_at, updated_at
              FROM users
              WHERE id = :id
              LIMIT 1'
@@ -298,7 +298,7 @@ final class AuthService
         }
 
         $stmt = $this->getPdo()->prepare(
-            'SELECT id, username, email, role, is_enabled, send_enabled, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, hidden_authors, hidden_tags, created_at, updated_at
+            'SELECT id, username, email, role, is_enabled, send_enabled, download_enabled, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, hidden_authors, hidden_tags, created_at, updated_at
              FROM users
              WHERE id = :id AND is_enabled = 1
              LIMIT 1'
@@ -307,6 +307,13 @@ final class AuthService
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
         return is_array($row) ? $row : null;
+    }
+
+    public function canDownload(?array $user): bool
+    {
+        return !$this->isEnabled()
+            || ($user !== null && (int) ($user['is_enabled'] ?? 0) === 1
+                && ((int) ($user['is_default'] ?? 0) === 1 || (int) ($user['download_enabled'] ?? 0) === 1));
     }
 
     public function isCurrentUserAdmin(): bool
@@ -355,7 +362,7 @@ final class AuthService
         $this->enforceLoginAttemptLimit();
 
         $stmt = $this->getPdo()->query(
-            'SELECT id, username, email, role, is_enabled, send_enabled, is_default, failed_login_attempts, ui_locale, hidden_authors, hidden_tags, created_at, updated_at
+            'SELECT id, username, email, role, is_enabled, send_enabled, download_enabled, is_default, failed_login_attempts, ui_locale, hidden_authors, hidden_tags, created_at, updated_at
              FROM users
              ORDER BY is_default DESC, id ASC'
         );
@@ -380,7 +387,8 @@ final class AuthService
         string $email = '',
         string $role = self::ROLE_USER,
         bool $enabled = true,
-        bool $sendEnabled = true
+        bool $sendEnabled = true,
+        bool $downloadEnabled = true
     ): void
     {
         $normalizedUsername = $this->normalizeUsername($username);
@@ -404,10 +412,10 @@ final class AuthService
 
         $stmt = $this->getPdo()->prepare(
             'INSERT INTO users(
-                username, email, password_hash, role, is_enabled, send_enabled, failed_login_attempts, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, created_at, updated_at
+                username, email, password_hash, role, is_enabled, send_enabled, download_enabled, failed_login_attempts, api_token, ui_theme, ui_theme_updated_at, ui_locale, ui_sort_field, ui_sort_direction, is_default, created_at, updated_at
              )
              VALUES(
-                :username, :email, :password_hash, :role, :is_enabled, :send_enabled, 0, :api_token, :ui_theme, CURRENT_TIMESTAMP, :ui_locale, :ui_sort_field, :ui_sort_direction, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                :username, :email, :password_hash, :role, :is_enabled, :send_enabled, :download_enabled, 0, :api_token, :ui_theme, CURRENT_TIMESTAMP, :ui_locale, :ui_sort_field, :ui_sort_direction, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
              )'
         );
 
@@ -419,6 +427,7 @@ final class AuthService
                 ':role' => $normalizedRole,
                 ':is_enabled' => $enabled ? 1 : 0,
                 ':send_enabled' => $sendEnabled ? 1 : 0,
+                ':download_enabled' => $downloadEnabled ? 1 : 0,
                 ':api_token' => bin2hex(random_bytes(24)),
                 ':ui_theme' => $this->getDefaultTheme(),
                 ':ui_locale' => $this->getDefaultLocale(),
@@ -441,7 +450,8 @@ final class AuthService
         string $email,
         ?string $newPassword,
         bool $enabled,
-        bool $sendEnabled = true
+        bool $sendEnabled = true,
+        ?bool $downloadEnabled = null
     ): void
     {
         if ($targetUserId < 1) {
@@ -479,6 +489,7 @@ final class AuthService
                      email = :email,
                      is_enabled = :is_enabled,
                      send_enabled = :send_enabled,
+                     download_enabled = CASE WHEN is_default = 1 THEN 1 ELSE COALESCE(:download_enabled, download_enabled) END,
                      updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id'
             );
@@ -490,6 +501,7 @@ final class AuthService
                 ':email' => $normalizedEmail,
                 ':is_enabled' => $enabledValue,
                 ':send_enabled' => $sendEnabled ? 1 : 0,
+                ':download_enabled' => $downloadEnabled === null ? null : (int) $downloadEnabled,
             ]);
 
             if ($enabledValue !== $currentEnabledValue) {

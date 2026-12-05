@@ -849,21 +849,8 @@
     }
 
     const directUrl = typeof book?.download_url === "string" ? book.download_url.trim() : "";
-    if (directUrl !== "") {
-      downloadLink.hidden = false;
-      downloadLink.setAttribute("href", directUrl);
-      return;
-    }
-
-    const bookId = Number.parseInt(book?.id, 10);
-    if (!Number.isInteger(bookId) || bookId <= 0) {
-      downloadLink.hidden = true;
-      downloadLink.setAttribute("href", "#");
-      return;
-    }
-
-    downloadLink.hidden = false;
-    downloadLink.setAttribute("href", `download.php?id=${bookId}`);
+    downloadLink.hidden = directUrl === "";
+    downloadLink.setAttribute("href", directUrl || "#");
   };
 
   const setReadLink = (book) => {

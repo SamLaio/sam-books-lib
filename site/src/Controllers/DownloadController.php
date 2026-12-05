@@ -4,15 +4,18 @@ namespace Calibre\Controllers;
 
 use Calibre\Http\HttpException;
 use Calibre\Http\AccelRedirect;
+use Calibre\Services\AuthService;
 use Calibre\Services\DownloadService;
 use Calibre\Support\Lang;
 
 final class DownloadController
 {
     private DownloadService $downloadService;
+    private AuthService $authService;
 
     public function __construct(string $appRoot, ?DownloadService $downloadService = null)
     {
+        $this->authService = new AuthService($appRoot);
         $this->downloadService = $downloadService ?? new DownloadService($appRoot);
     }
 
@@ -32,13 +35,17 @@ final class DownloadController
         }
 
         try {
+            if (!$this->authService->canDownload($this->authService->getCurrentUser())) {
+                $this->failResponse(403, Lang::t('error.download_forbidden'));
+            }
+
             $download = $this->downloadService->resolveByBookId((int) $bookId);
 
             header('Content-Type: ' . $download['mime_type']);
             header('Content-Length: ' . (string) $download['size']);
             header('Content-Disposition: ' . $this->buildAttachmentDisposition((string) $download['name']));
             header('X-Content-Type-Options: nosniff');
-            header('Cache-Control: private, max-age=3600');
+            header('Cache-Control: private, no-store');
 
             if ($requestMethod === 'HEAD') {
                 exit;
