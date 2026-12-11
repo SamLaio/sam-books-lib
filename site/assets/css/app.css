@@ -2106,8 +2106,19 @@ body[data-theme="dark"] .admin-job-mobile-card {
     align-items: stretch;
   }
 
-  .read-status-select {
-    flex: 1 1 120px;
+  .toolbar > .search-form {
+    min-width: 0;
+  }
+
+  .toolbar > .search-form input[type="search"],
+  .toolbar > .search-form .read-status-select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .toolbar > .search-form button[type="submit"],
+  .toolbar > .search-form .search-clear-link {
+    flex: 1 1 0;
   }
 
   .admin-tabs__nav {

@@ -49,8 +49,8 @@ $escape = static function ($value): string {
             </option>
           <?php endforeach; ?>
         </select>
-        <a class="btn secondary search-clear-link" href="<?= $escape($clearUrl) ?>"><?= $escape($t('common.clear')) ?></a>
         <button type="submit"><?= $escape($t('common.search')) ?></button>
+        <a class="btn secondary search-clear-link" href="<?= $escape($clearUrl) ?>"><?= $escape($t('common.clear')) ?></a>
         <input type="hidden" name="per_page" value="<?= $perPage ?>">
         <input type="hidden" name="sort" value="<?= $escape($sortField) ?>">
         <input type="hidden" name="direction" value="<?= $escape($sortDirection) ?>">
