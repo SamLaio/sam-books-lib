@@ -12,7 +12,6 @@ $escape = static function ($value): string {
       data-reader-format="<?= $escape($readerBookFormat ?? '') ?>"
       data-reader-manifest-url="<?= $escape($readerManifestUrl ?? '') ?>"
       data-reader-page-url="<?= $escape($readerInitialPageUrl ?? '') ?>"
-      data-reader-pdf-worker-url="<?= $escape('assets/vendor/pdfjs/pdf.worker.min.js') ?>"
       data-reader-loading-manifest="<?= $escape($t('reader.loading_manifest')) ?>"
       data-reader-loading-section="<?= $escape($t('reader.loading_section')) ?>"
       data-reader-manifest-error="<?= $escape($t('reader.manifest_load_failed')) ?>"

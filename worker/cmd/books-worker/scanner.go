@@ -43,13 +43,13 @@ func (w *worker) runRebuild(ctx context.Context, db *sql.DB, j job, started time
 	thumbDir := w.thumbDir()
 	logPath := scanLogPath(w.appRoot)
 
-	if err := os.MkdirAll(filepath.Dir(sqlitePath), 0o777); err != nil {
+	if err := os.MkdirAll(filepath.Dir(sqlitePath), 0o711); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(tmpPath), 0o777); err != nil {
+	if err := os.MkdirAll(filepath.Dir(tmpPath), 0o700); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(thumbDir, 0o777); err != nil {
+	if err := os.MkdirAll(thumbDir, 0o755); err != nil {
 		return nil, err
 	}
 	w.appendLog(logPath, fmt.Sprintf("[%s] Go scan started", time.Now().Format(time.RFC3339)))
@@ -106,7 +106,7 @@ func (w *worker) runCoverRebuild(ctx context.Context, db *sql.DB, j job, started
 	if err := ensureLibrarySchema(index); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(thumbDir, 0o777); err != nil {
+	if err := os.MkdirAll(thumbDir, 0o755); err != nil {
 		return nil, err
 	}
 
@@ -942,13 +942,17 @@ func extractCoverFromZipFirstImage(zipPath string, thumbDir string) string {
 }
 
 func writeThumb(sourcePath string, thumbDir string, ext string, data []byte) string {
-	if err := os.MkdirAll(thumbDir, 0o777); err != nil {
+	if err := os.MkdirAll(thumbDir, 0o755); err != nil {
 		return ""
 	}
 	stem := sanitizeThumbStem(strings.TrimSuffix(filepath.Base(sourcePath), filepath.Ext(sourcePath)))
 	sum := sha1.Sum([]byte(sourcePath))
 	path := filepath.Join(thumbDir, fmt.Sprintf("%s_%s_cover.%s", stem, hex.EncodeToString(sum[:])[:12], ext))
-	if err := os.WriteFile(path, data, 0o666); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return ""
+	}
+	// Only generated covers are served by the separate nginx worker.
+	if err := os.Chmod(path, 0o644); err != nil {
 		return ""
 	}
 	return path
@@ -1214,7 +1218,7 @@ func copyFile(src string, dst string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o666)
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
@@ -1246,8 +1250,8 @@ func (w *worker) thumbDir() string {
 }
 
 func (w *worker) appendLog(path string, line string) {
-	_ = os.MkdirAll(filepath.Dir(path), 0o777)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o666)
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
 	}

@@ -15,7 +15,7 @@ $escape = static function ($value): string {
             | <a class="title-home-link" href="<?= $escape($adminSettingsUrl ?? 'admin_settings.php') ?>"><?= $escape($t('layout.admin_settings')) ?></a>
           <?php endif; ?>
           | <a class="title-home-link" href="<?= $escape($settingsUrl ?? 'settings.php') ?>"><?= $escape($t('layout.account_settings')) ?></a>
-          | <a class="title-home-link" href="<?= $escape($logoutUrl ?? 'logout.php') ?>"><?= $escape($t('common.logout')) ?></a>
+          | <button type="submit" form="logout-form" class="title-home-link logout-button"><?= $escape($t('common.logout')) ?></button>
         <?php endif; ?>
       </p>
       <p class="meta__line meta__line--search">
@@ -239,7 +239,7 @@ $escape = static function ($value): string {
                     <?php if (!empty($row['send_too_large'])): ?>
                       <span class="btn send-btn action-text-btn" role="link" aria-disabled="true" title="<?= $escape($t('error.book_attachment_too_large')) ?>"><?= $escape($t('common.send')) ?></span>
                     <?php elseif (($row['send_url'] ?? null) !== null): ?>
-                      <a class="btn send-btn action-text-btn" href="<?= $escape($row['send_url']) ?>"><?= $escape($t('common.send')) ?></a>
+                      <button type="button" class="btn send-btn action-text-btn" data-send-url="<?= $escape($row['send_url']) ?>"><?= $escape($t('common.send')) ?></button>
                     <?php endif; ?>
                   </div>
                 </td>
@@ -319,9 +319,9 @@ $escape = static function ($value): string {
             <a class="btn download-btn action-text-btn book-dialog__download" data-book-detail-download href="#" hidden title="<?= $escape($t('common.download')) ?>" aria-label="<?= $escape($t('common.download')) ?>">
               <?= $escape($t('common.download')) ?>
             </a>
-            <a class="btn send-btn action-text-btn book-dialog__send" data-book-detail-send data-too-large-title="<?= $escape($t('error.book_attachment_too_large')) ?>" href="#" hidden title="<?= $escape($t('common.send')) ?>" aria-label="<?= $escape($t('common.send')) ?>">
+            <button type="button" class="btn send-btn action-text-btn book-dialog__send" data-book-detail-send data-too-large-title="<?= $escape($t('error.book_attachment_too_large')) ?>" hidden title="<?= $escape($t('common.send')) ?>" aria-label="<?= $escape($t('common.send')) ?>">
               <?= $escape($t('common.send')) ?>
-            </a>
+            </button>
           </div>
         </div>
 

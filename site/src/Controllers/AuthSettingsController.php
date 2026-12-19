@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Http\View;
 use Calibre\ScanLauncher;
 use Calibre\Services\AuthService;
@@ -29,6 +30,8 @@ final class AuthSettingsController
 
     public function handle(array $server, array $post): void
     {
+        CsrfService::guard($server, $post);
+
         if (!$this->authService->isEnabled()) {
             header('Location: index.php', true, 302);
             exit;

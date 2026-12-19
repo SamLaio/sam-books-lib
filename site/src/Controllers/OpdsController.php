@@ -225,9 +225,8 @@ final class OpdsController
         }
 
         $message = sprintf(
-            '[OPDS][readium] method=%s uri=%s feed=%s accept=%s accept_encoding=%s content_type=%s',
+            '[OPDS][readium] method=%s feed=%s accept=%s accept_encoding=%s content_type=%s',
             (string) ($server['REQUEST_METHOD'] ?? 'GET'),
-            (string) ($server['REQUEST_URI'] ?? ''),
             $feed,
             (string) ($server['HTTP_ACCEPT'] ?? ''),
             (string) ($server['HTTP_ACCEPT_ENCODING'] ?? ''),

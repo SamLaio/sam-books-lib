@@ -48,13 +48,11 @@ try {
             throw new RuntimeException("Cannot create sqlite directory: {$directory}");
         }
 
-        @chmod($directory, 0777);
-
         if (!is_file($dbPath)) {
             @touch($dbPath);
         }
 
-        @chmod($dbPath, 0666);
+        @chmod($dbPath, 0600);
         clearstatcache(true, $dbPath);
         if (!is_writable($dbPath)) {
             throw new RuntimeException("SQLite file is not writable: {$dbPath}");

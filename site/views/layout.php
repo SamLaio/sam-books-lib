@@ -44,6 +44,8 @@ try {
 <html lang="<?= $escape($htmlLang) ?>">
 <head>
   <meta charset="utf-8">
+  <meta name="csrf-token" content="<?= $escape($csrfToken) ?>">
+  <meta name="referrer" content="same-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= $escape($pageTitle ?? $siteTitle ?? $t('layout.default_title')) ?></title>
   <link rel="icon" href="<?= $escape($assetUrl('favicon.ico')) ?>" sizes="any">
@@ -67,6 +69,9 @@ try {
 </head>
 <body data-theme="<?= $escape($resolvedTheme) ?>">
 <?= $content ?? '' ?>
+<form id="logout-form" action="logout.php" method="post" hidden>
+  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+</form>
 <button
   type="button"
   class="theme-fab theme-fab--global"

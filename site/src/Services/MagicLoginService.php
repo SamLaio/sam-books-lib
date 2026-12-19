@@ -86,7 +86,9 @@ final class MagicLoginService
         $status = (string) ($row['status'] ?? '');
         if ($status === 'authenticated') {
             $userId = (int) ($row['user_id'] ?? 0);
-            if ($userId > 0 && $this->authService->loginByUserId($userId)) {
+            $success = $userId > 0 && $this->authService->loginByUserId($userId);
+            LoginAuditService::record('magic', $success, $success ? (string) $_SESSION['auth_username'] : '');
+            if ($success) {
                 $this->consumeToken((int) $row['id']);
                 unset($_SESSION['magic_login_token']);
                 return ['status' => 'authenticated', 'redirect' => 'index.php'];

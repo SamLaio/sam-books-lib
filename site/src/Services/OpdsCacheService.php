@@ -38,16 +38,16 @@ final class OpdsCacheService
             return;
         }
 
-        if (!is_dir($this->cacheDir) && !mkdir($this->cacheDir, 0777, true) && !is_dir($this->cacheDir)) {
+        if (!is_dir($this->cacheDir) && !mkdir($this->cacheDir, 0700, true) && !is_dir($this->cacheDir)) {
             return;
         }
-        @chmod($this->cacheDir, 0777);
+        @chmod($this->cacheDir, 0700);
 
         $path = $this->cachePath($server, $query);
         $this->pruneForIncomingFile($path, strlen($xml));
         @file_put_contents($path, $xml, LOCK_EX);
         if (is_file($path)) {
-            @chmod($path, 0666);
+            @chmod($path, 0600);
         }
     }
 

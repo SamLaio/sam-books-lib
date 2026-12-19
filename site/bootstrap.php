@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 set_exception_handler(static function (\Throwable $e): void {
-    $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? 'cli');
+    $scriptName = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? 'cli'));
     $method = (string) ($_SERVER['REQUEST_METHOD'] ?? PHP_SAPI);
     $message = sprintf(
-        '[bookslib][uncaught-exception] method=%s uri=%s type=%s message=%s file=%s line=%d trace=%s',
+        '[bookslib][uncaught-exception] method=%s script=%s type=%s message=%s file=%s line=%d trace=%s',
         $method,
-        $requestUri,
+        $scriptName,
         $e::class,
         $e->getMessage(),
         $e->getFile(),
@@ -37,12 +37,12 @@ register_shutdown_function(static function (): void {
         return;
     }
 
-    $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? 'cli');
+    $scriptName = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? 'cli'));
     $method = (string) ($_SERVER['REQUEST_METHOD'] ?? PHP_SAPI);
     $message = sprintf(
-        '[bookslib][fatal-error] method=%s uri=%s type=%d message=%s file=%s line=%d',
+        '[bookslib][fatal-error] method=%s script=%s type=%d message=%s file=%s line=%d',
         $method,
-        $requestUri,
+        $scriptName,
         (int) ($error['type'] ?? 0),
         (string) ($error['message'] ?? ''),
         (string) ($error['file'] ?? ''),

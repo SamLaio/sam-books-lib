@@ -6,7 +6,7 @@
 
 - Runtime：Docker。
 - Web：PHP 8.4 FPM + nginx。
-- Worker：Go 1.22，編譯成 `/usr/local/bin/books-worker`。
+- Worker 使用 Go 1.27.5 編譯成 `/usr/local/bin/books-worker`。`worker/go.mod` 的 Go 1.22 是模組語言版本。
 - Storage：SQLite。
 - PHP autoload：Composer PSR-4，命名空間 `Calibre\` 對應 `site/src/`。
 - 前端：原生 PHP view、CSS、JavaScript。
@@ -112,8 +112,8 @@ docker compose -f docker-compose.template.yml config
 
 Image build 分兩階段：
 
-1. `golang:1.22-alpine` 編譯 `worker/cmd/books-worker`。
-2. `php:8.4-fpm-alpine` 安裝 PHP extension、nginx，複製 `site/`、nginx 設定與 worker binary。
+1. `golang:1.27.5-alpine` 依照 `go.mod`、`go.sum` 編譯 `worker/cmd/books-worker`。
+2. `php:8.4.29-fpm-alpine` 安裝 PHP extension、nginx，複製 `site/`、nginx 設定與 worker binary。
 
 容器啟動後由 `docker/bookslib-entrypoint.sh` 負責：
 
@@ -127,11 +127,26 @@ Image build 分兩階段：
 
 PHP-FPM pool、`init_runtime.php` 和 cron worker 必須使用同一組 runtime UID/GID；不要把 pool user 寫死為 `www-data`，否則正式 Linux 主機上 SQLite 可能會在初始化成功後被網頁請求判定為不可寫。
 
-`site/data` 是 bind mount。若舊檔案 owner 或權限錯誤，entrypoint 會盡量修正；如果底層檔案系統拒絕 chmod/chown，最乾淨的處理方式通常是停容器後清空 `site/data` 再重建。
+### 執行權限與網頁入口
+
+PHP、初始化程序及排程 worker 使用相同的 PUID、PGID，並以 `umask 077` 建立私有檔。nginx 另用自己的帳號。入口腳本會調整原有檔案，保留書庫掛載的權限。
+
+| 位置 | Linux 權限 | 用途 |
+| --- | --- | --- |
+| `data/` | `0711` | PHP 和 worker 可寫入，nginx 可穿越目錄取得縮圖，其他帳號無法列出內容 |
+| SQLite、金鑰、日誌、復原密碼、OPDS XML | `0600` | 只有檔案擁有者可讀寫 |
+| `data/opds-cache/` | `0700` | 僅執行帳號可進入 |
+| `data/thumb/` 與舊版 `thumb/` | 目錄 `0755`、封面 `0644` | 讓 nginx 讀取授權後由 X-Accel 傳送的封面 |
+
+若 NAS 或主機掛載拒絕變更權限，先確認掛載可寫、目錄擁有者、PUID／PGID 及主機 ACL。保留資料庫和金鑰。若掛載接受 chmod 卻未保留預期的目錄權限，entrypoint 會輸出警告。可參考 [Windows 與 NAS 的資料權限](README.md#windows-與-nas-的資料權限)。手動執行會寫檔的 CLI 時，請使用相同的執行帳號，避免留下只有 root 能讀的檔案。
+
+`docker/nginx/default.conf` 只允許指定的 PHP 入口與公開資源。新增入口或資源類型時同步更新清單。`data/`、`thumb/`、程式原始碼、設定檔與 CLI 腳本均不可直接透過 HTTP 取得。OPDS 和一般下載仍由 PHP 授權，再交給 nginx 的 internal 路由。
+
+在 WSL 或 Linux 執行 `sh scripts/check-container-security.sh sam/bookslib:latest` 可檢查本機已建好的映像。腳本以無外部網路、無主機掛載的臨時容器驗證權限、nginx、掃描、OPDS 和傳檔，可替換最後的映像名稱。
 
 ## 設定來源
 
-Docker Compose 以 environment 注入設定。程式也會讀取 `site/config.env` 與 `site/config.docker.env` 作為預設或本機開發參考。常見設定集中在：
+Docker Compose 以環境變數注入設定。建置時排除 `site/config*.env*`。若部署時掛載了 `site/config.env`，程式會用它補上未提供或空白的設定值。沒有此檔時，容器預設啟用登入且使用 `/books`，首次部署請提供管理員帳密。常見設定如下。
 
 - 站台：`SITE_TITLE`、`SITE_BASE_URL`、`APP_LOCALE`、`SITE_DEFAULT_THEME`、`CATALOG_DEFAULT_SORT_FIELD`、`CATALOG_DEFAULT_SORT_DIRECTION`、`OPDS_PAGE_SIZE`。
 - 書庫：`CALIBRE_LIBRARY_PATH`、`SQLITE_INDEX_PATH`。
@@ -436,7 +451,8 @@ schema 檢查會下載官方 OPDS 1.2 RNC、從 RFC 4287 附錄擷取 Atom RNC�
 - 密碼錯誤與驗證碼錯誤都會累計失敗次數。
 - 一般使用者達上限後停用。
 - 管理員達上限後重設密碼並寫入 `site/data/new_pass.txt`。
-- 管理員成功登入後會清除 `new_pass.txt`。
+- 復原密碼產生後立即生效。管理員登入成功或已登入的管理員進入管理頁會清除 `new_pass.txt`。刪檔不會撤銷該密碼。
+- 容器啟動時 `init_runtime.php` 會呼叫 `ensureBootstrapUser()`，依有效設定同步預設管理員的帳密供復原。一般登入流程中的 `ensureBootstrapUserSeeded()` 只在使用者資料庫為空時建立帳號。
 
 魔術登入：
 
@@ -447,7 +463,29 @@ schema 檢查會下載官方 OPDS 1.2 RNC、從 RFC 4287 附錄擷取 Atom RNC�
 - 授權 POST 檢查 CSRF 與同源。
 - 可在管理員後台停用；停用後登入頁不顯示按鈕，API 回 404。
 
+## 登入日誌與 OPDS 權杖
+
+- `AuthService::updatePassword()` 在同一筆 SQL 中更新密碼雜湊和新的 24 位元組隨機 OPDS Token。本人改密碼、管理員提交新密碼都走這條路。驗證失敗、只改其他資料、登入時更新舊雜湊、容器啟動同步與失敗達上限的管理員自動復原均不輪替。手動輪替仍保留。
+- `LoginAuditService` 使用 [BSD syslog（RFC 3164）](https://www.rfc-editor.org/rfc/rfc3164.html) 透過 UDP 送出單一事件。設定 `LOGIN_SYSLOG_HOST` 為接收器 IP 和 `LOGIN_SYSLOG_PORT` 為埠號，留空主機則停用外送。以 `SamBooksLib` 為標籤，使用 authpriv，成功為 info，失敗為 warning。
+- `method` 區分 `web`、`web_captcha`、`magic_password`、`magic_captcha`、`magic`、`opds_basic`、`opds_token`。魔術登入的授權端若使用密碼，會有一筆密碼登入事件，原裝置完成登入時另有一筆 magic 事件。既有網頁 session、等待授權的輪詢和未提供憑證的 Basic challenge 不重複計登入。
+- `ip` 取自 `REMOTE_ADDR`，反向代理後方可能只看到代理位址。每次 OPDS Token 核對都會產生事件，包含目錄、封面和下載。驗證失敗時帳號是請求提供的名稱，無法辨認的 Token 留空。登入日誌不記錄密碼、完整網址、Cookie、Token 或其前綴。
+- 本機 `data/opds-auth.log` 保留不含權杖的 OPDS 結果。PHP-FPM 存取日誌只記錄執行腳本而省略查詢字串。舊日誌、其他反向代理及備份需另行檢查。若懷疑曾外洩，應手動輪替受影響帳號的 Token。
+
+## CSRF 防護
+
+CSRF（跨站請求偽造）利用瀏覽器可能自動附上登入 Cookie 的特性。如果使用者在書庫保持登入，其他網站可能誘使瀏覽器代為提交寄書、修改信箱或新增帳號的請求。伺服器即使認得登入者，也需要驗證這次操作是否來自書庫頁面。
+
+- `CsrfService::guard()` 在處理操作之前驗證工作階段專用的 32 位元組隨機值。HTML 表單帶 `csrf_token`，同源 AJAX 帶 `X-CSRF-Token`。登入成功時重新產生，登出時清除。同一次登入的多個分頁可以共用。這個值與 OPDS Token 及魔術登入 QR Token 各自獨立。
+- 優先核對 Origin，缺少時核對 Referer。協定、主機與有效連接埠須符合直接請求或設定的 `SITE_BASE_URL`。兩個標頭都缺少時仍要求正確的驗證值，並拒絕明確標為跨站的請求。
+- 涵蓋登入、魔術登入的建立與授權、後台、個人設定、寄書、登出、重建、已讀狀態、主題與排序儲存。停用帳號登入時仍保護寫入操作。寄書和登出只接受 POST。排序連結與主題參數可以顯示當頁結果，儲存偏好另走 POST。OPDS 保留 Basic Auth、Token、GET／HEAD 與 XML 回應。
+- 不支援的方法回 405，來源或驗證值不符回 403。新增寫入功能時請在控制器分派動作前套用驗證，並保留原有身分和權限檢查。
+- 在專案根目錄執行 `python scripts/check-auth-security.py`，以暫存網站、測試帳號和本機 UDP 接收器驗證跨 session、錯誤來源、改密碼、魔術登入、停用登入和日誌內容。另執行 `python scripts/check-opds-http.py` 檢查 OPDS 相容性。
+
+參考 [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。
+
 ## 前端檔案
+
+PDF 閱讀器按需載入 [PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438)。更新時從同版 `pdfjs-dist` 取用 `legacy/build/pdf.min.mjs` 和 `pdf.worker.min.mjs`，同步更新 `reader.js` 的 `pdfVersion`。一併保留 `cmaps`、`standard_fonts`、`iccs`、影像解碼用的 `wasm` 檔與授權文件。閱讀器不載入 QuickJS 或 PDF 腳本沙箱。
 
 - 共用樣式：`site/assets/css/app.css`。
 - 閱讀器樣式：`site/assets/css/reader.css`。

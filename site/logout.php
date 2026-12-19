@@ -6,4 +6,4 @@ require_once __DIR__ . '/bootstrap.php';
 
 use Calibre\Controllers\AuthLogoutController;
 
-(new AuthLogoutController(__DIR__))->handle();
+(new AuthLogoutController(__DIR__))->handle($_SERVER, $_POST);

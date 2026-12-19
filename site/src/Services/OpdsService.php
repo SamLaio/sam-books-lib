@@ -1033,7 +1033,7 @@ final class OpdsService
             return $this->catalogId;
         }
         $directory = $this->appRoot . DIRECTORY_SEPARATOR . 'data';
-        if (!is_dir($directory) && !mkdir($directory, 0777, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !mkdir($directory, 0711, true) && !is_dir($directory)) {
             throw new \RuntimeException('Cannot create OPDS identity directory.');
         }
         $handle = fopen($directory . DIRECTORY_SEPARATOR . 'opds-identity.json', 'c+');

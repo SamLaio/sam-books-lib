@@ -2,9 +2,11 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Http\View;
 use Calibre\Services\AuthService;
 use Calibre\Services\LoginCaptchaService;
+use Calibre\Services\LoginAuditService;
 use Calibre\Support\Lang;
 
 final class AuthLoginController
@@ -28,6 +30,8 @@ final class AuthLoginController
 
     public function handle(array $server, array $get, array $post): void
     {
+        CsrfService::guard($server, $post);
+
         if (!$this->authService->isEnabled()) {
             header('Location: index.php', true, 302);
             exit;
@@ -52,6 +56,7 @@ final class AuthLoginController
 
             if (!$this->captchaService->validateAndRotate($captcha)) {
                 $this->authService->recordFailedLoginAttemptForUsername($username);
+                LoginAuditService::record('web_captcha', false, $username);
                 $error = Lang::t('error.captcha_invalid');
                 if ($this->authService->isUsernameDisabled($username)) {
                     $error = Lang::t('error.login_account_locked');

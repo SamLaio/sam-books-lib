@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Services\AuthService;
 use Calibre\Support\Lang;
 
@@ -16,10 +17,7 @@ final class ThemePreferenceController
 
     public function handle(array $server, array $post): void
     {
-        $requestMethod = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
-        if ($requestMethod !== 'POST') {
-            $this->respondJson(['error' => Lang::t('error.method_not_allowed')], 405);
-        }
+        CsrfService::guard($server, $post, postOnly: true, json: true);
 
         $theme = strtolower(trim((string) ($post['theme'] ?? '')));
         if (!in_array($theme, ['light', 'dark'], true)) {

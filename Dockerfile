@@ -1,14 +1,13 @@
-FROM golang:1.22-alpine AS books-worker-build
+FROM golang:1.27.5-alpine AS books-worker-build
 
 WORKDIR /src/worker
 
 RUN apk add --no-cache gcc musl-dev sqlite-dev
 
 COPY ./worker ./
-RUN go mod tidy \
-    && CGO_ENABLED=1 go build -o /out/books-worker ./cmd/books-worker
+RUN CGO_ENABLED=1 go build -mod=readonly -o /out/books-worker ./cmd/books-worker
 
-FROM php:8.4.28-fpm-alpine
+FROM php:8.4.29-fpm-alpine
 
 WORKDIR /var/www/html
 

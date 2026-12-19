@@ -766,6 +766,7 @@ class CalibreLibrary
             return null;
         }
 
+        @chmod($thumbPath, 0644);
         return $thumbPath;
     }
 
@@ -824,6 +825,7 @@ class CalibreLibrary
             return null;
         }
 
+        @chmod($thumbPath, 0644);
         return $thumbPath;
     }
 

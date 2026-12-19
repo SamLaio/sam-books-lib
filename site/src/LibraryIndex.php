@@ -25,7 +25,6 @@ class LibraryIndex
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new \RuntimeException("Cannot create sqlite directory: {$dir}");
         }
-        @chmod($dir, 0777);
 
         $this->openConnection();
     }
@@ -1053,11 +1052,6 @@ class LibraryIndex
 
     private function ensureSqliteFilesystemPermissions(): void
     {
-        $directory = dirname($this->sqlitePath);
-        if (is_dir($directory)) {
-            @chmod($directory, 0777);
-        }
-
         if (!is_file($this->sqlitePath)) {
             @touch($this->sqlitePath);
         }
@@ -1067,7 +1061,7 @@ class LibraryIndex
                 continue;
             }
 
-            @chmod($path, 0666);
+            @chmod($path, 0600);
             clearstatcache(true, $path);
 
             if (!is_writable($path)) {

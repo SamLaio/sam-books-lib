@@ -30,7 +30,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
       <?= $escape($t('admin.currently_logged_in', ['username' => $username])) ?>
       | <a class="title-home-link" href="index.php"><?= $escape($t('common.home')) ?></a>
       | <a class="title-home-link" href="settings.php"><?= $escape($t('layout.account_settings')) ?></a>
-      | <a class="title-home-link" href="logout.php"><?= $escape($t('common.logout')) ?></a>
+      | <button type="submit" form="logout-form" class="title-home-link logout-button"><?= $escape($t('common.logout')) ?></button>
       <?php if (!empty($scanRunning)): ?>
         | <span class="status"><?= $escape($t('admin.background_rebuilding')) ?></span>
       <?php endif; ?>
@@ -95,6 +95,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
         <section id="admin-tab-users" class="admin-tabs__panel" role="tabpanel" data-tab-panel="users" <?= $activeTab === 'users' ? '' : 'hidden' ?>>
           <h2><?= $escape($t('admin.login_attempt_settings_heading')) ?></h2>
           <form method="post" action="admin_settings.php" class="search-form">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
             <input type="hidden" name="action" value="admin_update_login_attempts">
             <input type="hidden" name="active_tab" value="users">
             <input type="number" name="login_max_attempts" value="<?= $loginMaxAttempts ?>" min="0" max="100" aria-label="<?= $escape($t('admin.max_login_attempts')) ?>">
@@ -103,6 +104,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
 
           <h2><?= $escape($t('admin.create_user_heading')) ?></h2>
           <form method="post" action="admin_settings.php" class="search-form">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
             <input type="hidden" name="action" value="admin_create_user">
             <input type="hidden" name="active_tab" value="users">
             <input type="text" name="username" placeholder="<?= $escape($t('admin.username_placeholder')) ?>" required>
@@ -146,6 +148,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
 
               <dialog id="<?= $escape($mobileDialogId) ?>" class="admin-user-mobile-dialog">
                 <form method="post" action="admin_settings.php" class="admin-user-mobile-dialog__form">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                   <input type="hidden" name="action" value="admin_update_user">
                   <input type="hidden" name="active_tab" value="users">
                   <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -221,6 +224,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                     class="admin-user-mobile-dialog__delete"
                     onsubmit="return confirm('<?= $escape($t('admin.confirm_delete_user')) ?>');"
                   >
+                    <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                     <input type="hidden" name="action" value="admin_delete_user">
                     <input type="hidden" name="active_tab" value="users">
                     <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -231,6 +235,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
 
               <dialog id="<?= $escape($libraryDialogId) ?>" class="admin-user-library-dialog">
                 <form method="post" action="admin_settings.php" class="admin-user-library-dialog__form">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                   <input type="hidden" name="action" value="admin_update_user_library">
                   <input type="hidden" name="active_tab" value="users">
                   <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -303,6 +308,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                   <tr>
                     <td>
                       <form id="<?= $escape($formId) ?>" method="post" action="admin_settings.php">
+                        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                         <input type="hidden" name="action" value="admin_update_user">
                         <input type="hidden" name="active_tab" value="users">
                         <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -348,6 +354,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                       </div>
                       <?php if (!$managedIsDefault): ?>
                         <form id="admin-user-delete-<?= $managedId ?>" method="post" action="admin_settings.php" onsubmit="return confirm('<?= $escape($t('admin.confirm_delete_user')) ?>');">
+                          <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                           <input type="hidden" name="action" value="admin_delete_user">
                           <input type="hidden" name="active_tab" value="users">
                           <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -356,6 +363,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
 
                       <dialog id="<?= $escape($libraryDialogId) ?>" class="admin-user-library-dialog">
                         <form method="post" action="admin_settings.php" class="admin-user-library-dialog__form">
+                          <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                           <input type="hidden" name="action" value="admin_update_user_library">
                           <input type="hidden" name="active_tab" value="users">
                           <input type="hidden" name="target_user_id" value="<?= $managedId ?>">
@@ -407,6 +415,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
           <p class="meta"><?= $escape($t('admin.smtp_incomplete')) ?></p>
         <?php endif; ?>
         <form method="post" action="admin_settings.php" class="search-form">
+          <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
           <input type="hidden" name="action" value="admin_update_smtp">
           <input type="hidden" name="active_tab" value="smtp">
           <input type="text" name="smtp_host" placeholder="<?= $escape($t('admin.smtp_host')) ?>" value="<?= $escape($appSettings['smtp_host'] ?? '') ?>">
@@ -424,6 +433,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
 
         <h3><?= $escape($t('admin.test_email_heading')) ?></h3>
         <form method="post" action="admin_settings.php" class="search-form smtp-test-form">
+          <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
           <input type="hidden" name="action" value="admin_send_test_email">
           <input type="hidden" name="active_tab" value="smtp">
           <input
@@ -446,6 +456,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
             <div class="maintenance-section">
               <h3><?= $escape($t('admin.magic_login_heading')) ?></h3>
               <form method="post" action="admin_settings.php" class="search-form">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="admin_update_magic_login">
                 <input type="hidden" name="active_tab" value="maintenance">
                 <label>
@@ -460,6 +471,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
           <div class="maintenance-section">
             <h3><?= $escape($t('admin.default_locale_heading')) ?></h3>
             <form method="post" action="admin_settings.php" class="search-form">
+              <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
               <input type="hidden" name="action" value="admin_update_default_locale">
               <input type="hidden" name="active_tab" value="maintenance">
               <select name="default_locale" aria-label="<?= $escape($t('admin.default_locale_label')) ?>">
@@ -481,11 +493,13 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
             <h3><?= $escape($t('admin.rebuild_functions_heading')) ?></h3>
             <div class="maintenance-actions">
               <form method="post" action="admin_settings.php" class="search-form">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="admin_rebuild_index">
                 <input type="hidden" name="active_tab" value="maintenance">
                 <button type="submit"><?= $escape($t('admin.manual_rebuild')) ?></button>
               </form>
               <form method="post" action="admin_settings.php" class="search-form">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="rebuild_cover">
                 <input type="hidden" name="active_tab" value="maintenance">
                 <button type="submit" <?= $coverRebuildBusy ? 'disabled' : '' ?>>
@@ -493,6 +507,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
                 </button>
               </form>
               <form method="post" action="admin_settings.php" class="search-form">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="action" value="admin_clear_opds_cache">
                 <input type="hidden" name="active_tab" value="maintenance">
                 <button type="submit"><?= $escape($t('admin.clear_opds_cache')) ?></button>
@@ -513,6 +528,7 @@ $magicLoginEnabled = ((string) ($appSettings['magic_login_enabled'] ?? '1')) ===
       >
         <h2><?= $escape($t('admin.jobs_heading')) ?></h2>
         <form method="post" action="admin_settings.php" class="search-form">
+          <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
           <input type="hidden" name="action" value="admin_clear_jobs">
           <input type="hidden" name="active_tab" value="jobs">
           <input type="hidden" name="jobs_page" value="<?= max(1, $jobsCurrentPage) ?>">

@@ -87,13 +87,19 @@ final class AuthService
         exit;
     }
 
-    public function login(string $username, string $password): bool
+    public function login(string $username, string $password, string $method = 'web'): bool
     {
         if (!$this->isEnabled()) {
             return true;
         }
 
-        $username = trim($username);
+        $success = $this->loginWithPassword(trim($username), $password);
+        LoginAuditService::record($method, $success, $username);
+        return $success;
+    }
+
+    private function loginWithPassword(string $username, string $password): bool
+    {
         if ($username === '' || $password === '') {
             return false;
         }
@@ -150,6 +156,7 @@ final class AuthService
         $this->resetFailedLoginAttempts((int) $user['id']);
         $this->clearRecoveredPasswordFileForAdmin($this->normalizeRole((string) ($user['role'] ?? self::ROLE_USER)));
         session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);
 
         return true;
     }
@@ -264,6 +271,7 @@ final class AuthService
         $this->resetFailedLoginAttempts((int) $user['id']);
         $this->clearRecoveredPasswordFileForAdmin($this->normalizeRole((string) ($user['role'] ?? self::ROLE_USER)));
         session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);
 
         return true;
     }
@@ -945,12 +953,7 @@ final class AuthService
         $dbTimestamp = is_array($user) ? $this->parseStoredTimestamp((string) ($user['ui_theme_updated_at'] ?? ($user['updated_at'] ?? ''))) : 0;
 
         if ($requestedTheme !== '') {
-            $timestamp = time();
-            $this->persistThemeCookie($requestedTheme, $timestamp);
-            if (is_array($user)) {
-                $this->updateThemeForUserId((int) ($user['id'] ?? 0), $requestedTheme, $timestamp);
-            }
-
+            // URL overrides apply to this page only. Saving a theme requires a verified POST.
             return $requestedTheme;
         }
 
@@ -961,10 +964,6 @@ final class AuthService
         $cookieTheme = $cookieState['theme'];
         $cookieTimestamp = $cookieState['timestamp'];
         if ($cookieTheme !== '' && $cookieTimestamp >= $dbTimestamp) {
-            if ($cookieTheme !== $dbTheme || $cookieTimestamp > $dbTimestamp) {
-                $this->updateThemeForUserId((int) ($user['id'] ?? 0), $cookieTheme, $cookieTimestamp);
-            }
-
             return $cookieTheme;
         }
 
@@ -1140,12 +1139,13 @@ final class AuthService
 
         $stmt = $this->getPdo()->prepare(
             'UPDATE users
-             SET password_hash = :password_hash, updated_at = CURRENT_TIMESTAMP
+             SET password_hash = :password_hash, api_token = :api_token, updated_at = CURRENT_TIMESTAMP
              WHERE id = :id'
         );
         $stmt->execute([
             ':id' => $userId,
             ':password_hash' => password_hash($this->pepper($newPassword), PASSWORD_DEFAULT),
+            ':api_token' => bin2hex(random_bytes(24)),
         ]);
     }
 
@@ -1562,12 +1562,11 @@ final class AuthService
         if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
             throw new \RuntimeException("Cannot create auth settings directory: {$directory}");
         }
-        @chmod($directory, 0777);
 
         if (!is_file($dbPath)) {
             @touch($dbPath);
         }
-        @chmod($dbPath, 0666);
+        @chmod($dbPath, 0600);
         clearstatcache(true, $dbPath);
         if (!is_writable($dbPath)) {
             throw new \RuntimeException("Auth settings DB is not writable: {$dbPath}");
@@ -1698,7 +1697,7 @@ final class AuthService
         if (!@touch($dbPath)) {
             throw new \RuntimeException("Cannot recreate auth settings DB file: {$dbPath}", 0, $e);
         }
-        @chmod($dbPath, 0666);
+        @chmod($dbPath, 0600);
         clearstatcache(true, $dbPath);
     }
 
@@ -1834,6 +1833,7 @@ final class AuthService
             if (file_put_contents($keyPath, $currentKey . PHP_EOL) === false) {
                 throw new \RuntimeException("Cannot write auth key file: {$keyPath}");
             }
+            @chmod($keyPath, 0600);
 
             if ($fileKey !== '' && $fileKey !== $currentKey) {
                 $legacyKeys = $this->prependUniqueKey($legacyKeys, $fileKey);
@@ -1852,6 +1852,7 @@ final class AuthService
             if ($legacySecret !== '') {
                 $currentKey = $legacySecret;
                 @file_put_contents($keyPath, $currentKey . PHP_EOL);
+                @chmod($keyPath, 0600);
             }
         }
 
@@ -1860,6 +1861,7 @@ final class AuthService
             if (file_put_contents($keyPath, $currentKey . PHP_EOL) === false) {
                 throw new \RuntimeException("Cannot write auth key file: {$keyPath}");
             }
+            @chmod($keyPath, 0600);
         }
 
         $this->secretKeys = array_merge([$currentKey], array_values(array_filter(
@@ -1917,6 +1919,7 @@ final class AuthService
 
         $limited = array_slice($normalized, 0, 5);
         @file_put_contents($legacyKeyPath, implode(PHP_EOL, $limited) . PHP_EOL);
+        @chmod($legacyKeyPath, 0600);
     }
 
     private function prependUniqueKey(array $keys, string $newKey): array

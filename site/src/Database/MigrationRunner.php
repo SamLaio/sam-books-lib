@@ -197,6 +197,7 @@ final class MigrationRunner
         }
 
         $this->migrationPdo = new \PDO('sqlite:' . $this->migrationDbPath);
+        @chmod($this->migrationDbPath, 0600);
         $this->migrationPdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         $this->ensureMigrationSchema($this->migrationPdo);
 
@@ -793,7 +794,7 @@ final class MigrationRunner
         }
 
         if (is_file($dbPath) && !@unlink($dbPath)) {
-            @chmod($dbPath, 0666);
+            @chmod($dbPath, 0600);
             if (is_file($dbPath) && !@unlink($dbPath)) {
                 throw new \RuntimeException('Cannot remove sqlite DB during recovery: ' . $dbPath);
             }
@@ -802,7 +803,7 @@ final class MigrationRunner
         if (!@touch($dbPath)) {
             throw new \RuntimeException('Cannot recreate sqlite DB during recovery: ' . $dbPath);
         }
-        @chmod($dbPath, 0666);
+        @chmod($dbPath, 0600);
         clearstatcache(true, $dbPath);
     }
 

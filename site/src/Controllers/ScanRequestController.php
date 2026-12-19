@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\ScanService;
 use Calibre\Services\ScanScheduleService;
 use Calibre\Support\Lang;
@@ -23,10 +24,7 @@ final class ScanRequestController
 
     public function handle(array $server, array $post): void
     {
-        $requestMethod = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
-        if ($requestMethod !== 'POST') {
-            $this->respondJson(['error' => Lang::t('error.method_not_allowed')], 405);
-        }
+        CsrfService::guard($server, $post, postOnly: true, json: true);
 
         $action = strtolower(trim((string) ($post['action'] ?? 'rebuild')));
         if ($action !== 'rebuild') {

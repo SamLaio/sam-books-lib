@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Http\View;
 use Calibre\LibraryIndex;
 use Calibre\ScanLauncher;
@@ -26,6 +27,8 @@ final class CatalogController
 
     public function handle(array $server, array $get, array $post): void
     {
+        CsrfService::guard($server, $post);
+
         $defaultSortField = 'added_at';
         $defaultSortDirection = 'desc';
 
@@ -51,6 +54,12 @@ final class CatalogController
             $defaultSortField,
             $defaultSortDirection
         );
+        if (($server['REQUEST_METHOD'] ?? '') === 'POST' && ($post['action'] ?? '') === 'save_sort') {
+            (new AuthService($this->appRoot))->persistCatalogSortPreference($request->getSortField(), $request->getSortDirection());
+            http_response_code(204);
+            return;
+        }
+
         $urlGenerator = new CatalogUrlGenerator(
             $request->getQuery(),
             $request->getPerPage(),
@@ -77,7 +86,6 @@ final class CatalogController
             'settingsUrl' => 'settings.php',
             'adminSettingsUrl' => 'admin_settings.php',
             'isAdmin' => false,
-            'logoutUrl' => 'logout.php',
             'currentUsername' => null,
             'currentUserEmail' => '',
             'smtpEnabled' => false,
@@ -135,7 +143,6 @@ final class CatalogController
             if ($viewData['authEnabled']) {
                 $authService->persistThemeCookie($viewData['currentTheme']);
             }
-            $authService->persistCatalogSortPreference($request->getSortField(), $request->getSortDirection());
             $scanLauncher = new ScanLauncher($this->appRoot, $scanService);
             $notice = isset($get['scan_notice']) && is_string($get['scan_notice'])
                 ? trim((string) $get['scan_notice'])

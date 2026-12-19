@@ -15,6 +15,7 @@ $magicLoginEnabled = !empty($magicLoginEnabled);
     <?php endif; ?>
 
     <form method="post" action="login.php" class="search-form login-form">
+      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="next" value="<?= $escape($next ?? 'index.php') ?>">
       <div class="login-form__field login-form__field--half">
         <input type="text" name="username" placeholder="<?= $escape($t('login.username_placeholder')) ?>" required>
@@ -180,7 +181,8 @@ $magicLoginEnabled = !empty($magicLoginEnabled);
 
       fetch("magic_login.php?action=create", {
         method: "POST",
-        headers: { "Accept": "application/json" },
+        mode: "same-origin",
+        headers: { "Accept": "application/json", "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content },
         cache: "no-store"
       })
         .then(function (response) { return response.json(); })

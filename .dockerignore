@@ -7,6 +7,7 @@ AGENTS.md
 certs
 data
 site/data
+site/config*.env*
 thumb
 site/thumb
 site/vendor

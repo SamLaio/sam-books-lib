@@ -11,6 +11,7 @@ use Calibre\LibraryIndex;
 use Calibre\ScanService;
 use Calibre\Services\OpdsAssetService;
 use Calibre\Services\AuthService;
+use Calibre\Services\LoginAuditService;
 use Calibre\Support\Lang;
 use Calibre\Support\OpdsErrorResponse;
 
@@ -21,12 +22,6 @@ use Calibre\Support\OpdsErrorResponse;
 function emitOpdsAuthError(int $status, string $title, string $detail): void
 {
     OpdsErrorResponse::send($status, $title, $detail, strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')));
-}
-
-function logOpdsAuthEvent(string $message): void
-{
-    $logPath = __DIR__ . '/data/opds-auth.log';
-    @file_put_contents($logPath, '[' . gmdate(DATE_ATOM) . '] ' . $message . PHP_EOL, FILE_APPEND);
 }
 
 function buildOpdsAttachmentDisposition(string $name): string
@@ -202,13 +197,13 @@ if ($authService->isEnabled() && $token !== null) {
         $isTokenAuthenticated = true;
         $_SERVER['OPDS_AUTH_USER_ID'] = (string) ((int) ($tokenUser['id'] ?? 0));
         $_SERVER['OPDS_BASE_PATH'] = '/opds/' . rawurlencode($token);
-        logOpdsAuthEvent('token-auth ok uri=' . ((string) ($_SERVER['REQUEST_URI'] ?? '')) . ' user=' . ((string) ($tokenUser['username'] ?? '')));
+        LoginAuditService::record('opds_token', true, (string) $tokenUser['username']);
     }
 }
 
 if ($authService->isEnabled() && !$isTokenAuthenticated) {
     if ($token !== null) {
-        logOpdsAuthEvent('token-auth fail uri=' . ((string) ($_SERVER['REQUEST_URI'] ?? '')) . ' token_prefix=' . substr($token, 0, 8));
+        LoginAuditService::record('opds_token', false);
         emitOpdsAuthError(401, 'Unauthorized', 'Unauthorized OPDS token.');
     }
 
@@ -229,13 +224,12 @@ if ($authService->isEnabled() && !$isTokenAuthenticated) {
             }
         }
 
-        if (is_string($basicUser) && is_string($basicPassword) && $authService->login($basicUser, $basicPassword)) {
+        if (is_string($basicUser) && is_string($basicPassword) && $authService->login($basicUser, $basicPassword, 'opds_basic')) {
             $isAuthenticated = true;
         }
     }
 
     if (!$isAuthenticated) {
-        logOpdsAuthEvent('basic-auth required uri=' . ((string) ($_SERVER['REQUEST_URI'] ?? '')));
         http_response_code(401);
         header('WWW-Authenticate: Basic realm="myBoooksLib OPDS", charset="UTF-8"');
         emitOpdsAuthError(401, 'Authentication Required', 'Authentication required.');

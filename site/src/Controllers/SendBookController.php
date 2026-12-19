@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\LibraryIndex;
 use Calibre\Services\AuthService;
 use Calibre\Services\ScanScheduleService;
@@ -32,11 +33,9 @@ final class SendBookController
 
     public function handle(array $server, array $query, array $post): void
     {
+        CsrfService::guard($server, $post, postOnly: true);
+
         $this->json = str_contains((string) ($server['HTTP_ACCEPT'] ?? ''), 'application/json');
-        $method = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
-        if (!in_array($method, ['GET', 'POST'], true)) {
-            $this->redirectBack('mail_error', Lang::t('error.method_not_allowed'));
-        }
 
         $bookId = filter_var(
             $query['id'] ?? $post['id'] ?? null,

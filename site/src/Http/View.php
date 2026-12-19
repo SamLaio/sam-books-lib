@@ -2,6 +2,7 @@
 
 namespace Calibre\Http;
 
+use Calibre\Services\CsrfService;
 use Calibre\Support\Lang;
 
 final class View
@@ -28,6 +29,7 @@ final class View
 
     public function renderPage(string $template, array $data = [], string $layout = 'layout'): string
     {
+        $data['csrfToken'] = CsrfService::token();
         $content = $this->render($template, $data);
 
         return $this->render($layout, $data + ['content' => $content]);

@@ -63,6 +63,15 @@ h1 {
   text-decoration: none;
 }
 
+button.logout-button,
+button.logout-button:hover {
+  display: inline;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+}
+
 .title-home-link:visited {
   color: var(--accent);
 }
@@ -2405,7 +2414,7 @@ body[data-theme="dark"] .admin-job-mobile-card {
     gap: 8px;
   }
 
-  button:not(.theme-fab):not(.scroll-fab):not(.logic-picker__btn):not(.admin-tabs__tab):not(.reader-toolbar__icon-btn):not(.icon-action-btn),
+  button:not(.logout-button):not(.theme-fab):not(.scroll-fab):not(.logic-picker__btn):not(.admin-tabs__tab):not(.reader-toolbar__icon-btn):not(.icon-action-btn),
   .btn:not(.reader-toolbar__icon-btn):not(.icon-action-btn),
   .page-link,
   .page-size-link {

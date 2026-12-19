@@ -18,7 +18,7 @@ $currentLocale = (string) ($currentLocale ?? 'zhTW');
       <?php if (!empty($isAdmin)): ?>
         | <a class="title-home-link" href="admin_settings.php"><?= $escape($t('layout.admin_settings')) ?></a>
       <?php endif; ?>
-      | <a class="title-home-link" href="logout.php"><?= $escape($t('common.logout')) ?></a>
+      | <button type="submit" form="logout-form" class="title-home-link logout-button"><?= $escape($t('common.logout')) ?></button>
     </p>
 
     <?php if (($notice ?? null) !== null): ?>
@@ -31,6 +31,7 @@ $currentLocale = (string) ($currentLocale ?? 'zhTW');
 
     <h2><?= $escape($t('settings.profile_heading')) ?></h2>
     <form method="post" action="settings.php" class="search-form">
+      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="update_profile">
       <input type="email" name="email" placeholder="<?= $escape($t('settings.email_placeholder')) ?>" value="<?= $escape($email) ?>">
       <button type="submit"><?= $escape($t('settings.update_email')) ?></button>
@@ -38,6 +39,7 @@ $currentLocale = (string) ($currentLocale ?? 'zhTW');
 
     <h2><?= $escape($t('settings.locale_heading')) ?></h2>
     <form method="post" action="settings.php" class="search-form">
+      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="update_locale">
       <select name="locale" aria-label="<?= $escape($t('settings.locale_label')) ?>">
         <?php foreach ($availableLocales as $localeCode): ?>
@@ -55,6 +57,7 @@ $currentLocale = (string) ($currentLocale ?? 'zhTW');
 
     <h2><?= $escape($t('settings.change_password_heading')) ?></h2>
     <form method="post" action="settings.php" class="search-form">
+      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="change_password">
       <input type="password" name="current_password" placeholder="<?= $escape($t('settings.current_password')) ?>" required>
       <input type="password" name="password" placeholder="<?= $escape($t('settings.new_password')) ?>" required>
@@ -80,6 +83,7 @@ $currentLocale = (string) ($currentLocale ?? 'zhTW');
       <?php endif; ?>
     </div>
     <form method="post" action="settings.php">
+      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="rotate_token">
       <button type="submit"><?= $escape($t('settings.rotate_token')) ?></button>
     </form>

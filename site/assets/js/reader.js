@@ -7,7 +7,8 @@
   const manifestUrl = (app.getAttribute("data-reader-manifest-url") || "").trim();
   const pageUrl = (app.getAttribute("data-reader-page-url") || "").trim();
   const initialFormat = (app.getAttribute("data-reader-format") || "").trim().toLowerCase();
-  const pdfWorkerUrl = (app.getAttribute("data-reader-pdf-worker-url") || "").trim();
+  const pdfBase = new URL("../vendor/pdfjs/", document.currentScript.src);
+  const pdfVersion = "6.5.438";
   const bookId = Number.parseInt(app.getAttribute("data-reader-book-id") || "", 10);
   const layout = app.querySelector("[data-reader-layout]");
   const viewport = app.querySelector(".reader-viewport");
@@ -249,16 +250,8 @@
       return state.pdfModule;
     }
 
-    if (!pdfWorkerUrl) {
-      throw new Error(manifestErrorText);
-    }
-
-    const workerUrl = new URL(pdfWorkerUrl, window.location.href).toString();
-    const pdfjs = window.pdfjsLib;
-    if (!pdfjs || typeof pdfjs.getDocument !== "function") {
-      throw new Error(manifestErrorText);
-    }
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    const pdfjs = await import(new URL(`pdf.min.mjs?v=${pdfVersion}`, pdfBase).href);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(`pdf.worker.min.mjs?v=${pdfVersion}`, pdfBase).href;
     state.pdfModule = pdfjs;
     return pdfjs;
   };
@@ -290,13 +283,8 @@
     canvas.style.width = `${viewportConfig.width}px`;
     canvas.style.height = `${viewportConfig.height}px`;
 
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) {
-      return;
-    }
-
     await page.render({
-      canvasContext: context,
+      canvas,
       viewport: viewportConfig,
     }).promise;
 
@@ -312,6 +300,12 @@
     const loadingTask = pdfjs.getDocument({
       url: sourceUrl,
       withCredentials: true,
+      isEvalSupported: false,
+      standardFontDataUrl: new URL("standard_fonts/", pdfBase).href,
+      cMapUrl: new URL("cmaps/", pdfBase).href,
+      cMapPacked: true,
+      wasmUrl: new URL("wasm/", pdfBase).href,
+      iccUrl: new URL("iccs/", pdfBase).href,
       disableFontFace: true,
       useSystemFonts: false,
     });

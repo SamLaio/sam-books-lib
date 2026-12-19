@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Http\View;
 use Calibre\ScanLauncher;
 use Calibre\Services\AuthService;
@@ -33,6 +34,8 @@ final class AdminSettingsController
 
     public function handle(array $server, array $get, array $post): void
     {
+        CsrfService::guard($server, $post);
+
         $authEnabled = $this->authService->isEnabled();
         $user = null;
         if ($authEnabled) {
@@ -132,7 +135,9 @@ final class AdminSettingsController
                         ((string) ($post['target_send_enabled'] ?? '0')) === '1',
                         ($post['target_download_enabled'] ?? null) === '1'
                     );
-                    $notice = Lang::t('message.user_updated');
+                    $notice = Lang::t(trim((string) ($post['target_password'] ?? '')) !== ''
+                        ? 'message.user_password_updated'
+                        : 'message.user_updated');
                 } elseif ($action === 'admin_update_user_library') {
                     if (!$showUserManagement) {
                         throw new \RuntimeException(Lang::t('error.user_management_disabled'));

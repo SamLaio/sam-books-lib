@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Http\HttpException;
 use Calibre\Services\ReadStatusService;
 use Calibre\Support\Lang;
@@ -17,10 +18,7 @@ final class ReadStatusController
 
     public function handle(array $server, array $post): void
     {
-        $requestMethod = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
-        if ($requestMethod !== 'POST') {
-            $this->respondJson(['error' => Lang::t('error.method_not_allowed')], 405);
-        }
+        CsrfService::guard($server, $post, postOnly: true, json: true);
 
         $bookId = filter_var($post['id'] ?? null, FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1],

@@ -45,6 +45,8 @@ services:
 
       # ===== 登入設定 =====
       - AUTH_ENABLED=1
+      - LOGIN_SYSLOG_HOST=
+      - LOGIN_SYSLOG_PORT=514
       - AUTH_USERNAME=admin
       - AUTH_PASSWORD=password123
       - AUTH_EMAIL=
@@ -75,7 +77,7 @@ services:
       - PHP_MEMORY_LIMIT=64M
       - PHP_OPCACHE_ENABLE=0
       - BOOKSLIB_X_ACCEL_REDIRECT=1
-      - COMPOSER_ROOT_VERSION=v2.7.10
+      - COMPOSER_ROOT_VERSION=v2.7.11
     volumes:
       # 掛載站台程式碼，讓修正不需要重建 image 即可套用
       - type: bind

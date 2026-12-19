@@ -2,6 +2,7 @@
 
 namespace Calibre\Controllers;
 
+use Calibre\Services\CsrfService;
 use Calibre\Services\AuthService;
 
 final class AuthLogoutController
@@ -14,8 +15,10 @@ final class AuthLogoutController
         $this->authService = $authService ?? new AuthService($root);
     }
 
-    public function handle(): void
+    public function handle(array $server, array $post): void
     {
+        CsrfService::guard($server, $post, postOnly: true);
+
         if ($this->authService->isEnabled()) {
             $this->authService->logout();
         }

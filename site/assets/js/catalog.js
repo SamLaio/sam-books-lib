@@ -9,6 +9,28 @@
   const scanRequestButton = scanRequestForm?.querySelector("[data-scan-request-button]") || null;
   const catalogStateCookieName = (themeToggleButton?.getAttribute("data-catalog-state-cookie-name") || "").trim();
 
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+  const post = (endpoint, body, keepalive = false) => fetch(endpoint, {
+    method: "POST",
+    mode: "same-origin",
+    headers: { Accept: "application/json", "X-CSRF-Token": csrfToken },
+    body,
+    keepalive,
+  });
+
+  // Keep sorting links bookmarkable. Only an explicit click saves the preference.
+  document.querySelectorAll("a.sort-link").forEach((link) => {
+    link.addEventListener("click", () => {
+      const params = new URL(link.href).searchParams;
+      const body = new URLSearchParams({
+        action: "save_sort",
+        sort: params.get("sort") || "",
+        direction: params.get("direction") || "",
+      });
+      post("index.php", body, true).catch(() => {});
+    });
+  });
+
   const setCookieValue = (name, value, maxAge) => {
     if (!name) {
       return;
@@ -142,10 +164,12 @@
     setCookieValue(catalogStateCookieName, buildCurrentCatalogStateUrl(), 2592000);
   };
 
-  const applyTheme = (theme) => {
+  const applyTheme = (theme, persist = true) => {
     const normalizedTheme = normalizeTheme(theme);
     document.body.setAttribute("data-theme", normalizedTheme);
-    persistThemeCookie(normalizedTheme);
+    if (persist) {
+      persistThemeCookie(normalizedTheme);
+    }
     persistCatalogStateCookie();
 
     if (!themeToggleButton) {
@@ -179,14 +203,7 @@
     const body = new URLSearchParams();
     body.set("theme", theme);
 
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-      },
-      body: body.toString(),
-    });
+    const response = await post(endpoint, body);
 
     if (!response.ok) {
       throw new Error("主題設定儲存失敗。");
@@ -221,7 +238,7 @@
   };
 
   if (themeToggleButton) {
-    applyTheme(document.body.getAttribute("data-theme") || "light");
+    applyTheme(document.body.getAttribute("data-theme") || "light", false);
 
     themeToggleButton.addEventListener("click", async () => {
       const currentTheme = normalizeTheme(themeToggleButton.getAttribute("data-theme-current") || document.body.getAttribute("data-theme") || "light");
@@ -312,14 +329,7 @@
       scanRequestButton.textContent = busyLabel;
 
       try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          },
-          body: body.toString(),
-        });
+        const response = await post(endpoint, body);
 
         let payload = null;
         try {
@@ -359,12 +369,12 @@
 
   const pendingSends = new Set();
   document.addEventListener("click", async (event) => {
-    const link = event.target.closest?.("a.send-btn[href]");
-    if (!link || link.hidden || link.getAttribute("href") === "#") {
+    const link = event.target.closest?.("button.send-btn[data-send-url]");
+    if (!link || link.hidden || !link.dataset.sendUrl) {
       return;
     }
     event.preventDefault();
-    const endpoint = link.href;
+    const endpoint = link.dataset.sendUrl;
     if (pendingSends.has(endpoint)) {
       return;
     }
@@ -372,10 +382,7 @@
     link.setAttribute("aria-disabled", "true");
     link.setAttribute("aria-busy", "true");
     try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      });
+      const response = await post(endpoint);
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error(result.error || "");
@@ -410,7 +417,7 @@
   const coverImageNode = dialog.querySelector("[data-book-detail-cover-image]");
   const readLink = dialog.querySelector("[data-book-detail-read]");
   const downloadLink = dialog.querySelector("[data-book-detail-download]");
-  const sendLink = dialog.querySelector("[data-book-detail-send]");
+  const sendButton = dialog.querySelector("[data-book-detail-send]");
   const closeButton = dialog.querySelector("[data-book-dialog-close]");
   const canSendBookByEmail = dialog.getAttribute("data-can-send-book") === "1";
   const metadataNodes = {
@@ -878,37 +885,16 @@
     link.setAttribute("href", applyBackToReaderUrl(href));
   });
 
-  const setSendLink = (book) => {
-    if (!sendLink || !canSendBookByEmail) {
-      if (sendLink) {
-        sendLink.hidden = true;
-        sendLink.setAttribute("href", "#");
-      }
+  const setSendButton = (book) => {
+    if (!sendButton) {
       return;
     }
-
     const tooLarge = book?.send_too_large === true;
-    if (tooLarge) {
-      sendLink.hidden = false;
-      sendLink.removeAttribute("href");
-      sendLink.setAttribute("role", "link");
-      sendLink.setAttribute("aria-disabled", "true");
-      sendLink.title = sendLink.dataset.tooLargeTitle;
-      return;
-    }
-
-    sendLink.removeAttribute("role");
-    sendLink.removeAttribute("aria-disabled");
-    sendLink.title = sendLink.getAttribute("aria-label") || "";
-    const directUrl = typeof book?.send_url === "string" ? book.send_url.trim() : "";
-    if (directUrl !== "") {
-      sendLink.hidden = false;
-      sendLink.setAttribute("href", directUrl);
-      return;
-    }
-
-    sendLink.hidden = true;
-    sendLink.setAttribute("href", "#");
+    const url = typeof book?.send_url === "string" ? book.send_url.trim() : "";
+    sendButton.hidden = !canSendBookByEmail || (!tooLarge && !url);
+    sendButton.disabled = tooLarge;
+    sendButton.dataset.sendUrl = tooLarge ? "" : url;
+    sendButton.title = tooLarge ? sendButton.dataset.tooLargeTitle : sendButton.getAttribute("aria-label") || "";
   };
 
   const fillDialog = (book) => {
@@ -922,7 +908,7 @@
     setCover(book);
     setReadLink(book);
     setDownloadLink(book);
-    setSendLink(book);
+    setSendButton(book);
     descriptionNode.textContent = book.description && book.description.trim() !== ""
       ? book.description
       : "目前沒有簡介資料。";
@@ -941,7 +927,7 @@
     setCover({});
     setReadLink({});
     setDownloadLink({});
-    setSendLink({});
+    setSendButton({});
     descriptionNode.textContent = "載入中...";
     setStatus("");
   };
@@ -992,7 +978,7 @@
 
         descriptionNode.textContent = "目前無法取得書籍簡介。";
         setDownloadLink({});
-        setSendLink({});
+        setSendButton({});
         setStatus(error instanceof Error ? error.message : "目前無法取得書籍簡介。");
       } finally {
         activeRequest = null;
@@ -1079,14 +1065,7 @@
         payload.set("id", bookId);
         payload.set("is_read", checked ? "1" : "0");
 
-        const response = await fetch(toggleUrl, {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          },
-          body: payload.toString(),
-        });
+        const response = await post(toggleUrl, payload);
 
         if (!response.ok) {
           throw new Error("無法更新已閱讀狀態。");

@@ -4,6 +4,8 @@ namespace Calibre\Controllers;
 
 use Calibre\Http\View;
 use Calibre\Services\AuthService;
+use Calibre\Services\CsrfService;
+use Calibre\Services\LoginAuditService;
 use Calibre\Services\LoginCaptchaService;
 use Calibre\Services\MagicLoginService;
 use Calibre\Support\Lang;
@@ -42,6 +44,7 @@ final class MagicLoginController
         }
 
         $action = strtolower(trim((string) ($get['action'] ?? $post['action'] ?? '')));
+        CsrfService::guard($server, $post, in_array($action, ['create', 'authorize'], true), $action === 'create');
         if ($action === 'create') {
             $this->handleCreate($server);
             return;
@@ -64,15 +67,6 @@ final class MagicLoginController
 
     private function handleCreate(array $server): void
     {
-        if (strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
-            $this->respondJson(['error' => Lang::t('error.method_not_allowed')], 405);
-            return;
-        }
-        if (!$this->isSameOriginPost($server)) {
-            $this->respondJson(['error' => Lang::t('error.csrf_invalid')], 403);
-            return;
-        }
-
         try {
             $this->respondJson($this->magicLoginService->createOrReuse($server));
         } catch (\RuntimeException $e) {
@@ -103,17 +97,7 @@ final class MagicLoginController
 
     private function handleAuthorize(array $server, array $post): void
     {
-        if (strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
-            $this->renderAuthorizePage($server, (string) ($post['token'] ?? ''), Lang::t('error.method_not_allowed'));
-            return;
-        }
-
         $token = (string) ($post['token'] ?? '');
-        if (!$this->isSameOriginPost($server) || !$this->validateCsrfToken((string) ($post['csrf_token'] ?? ''))) {
-            $this->renderAuthorizePage($server, $token, Lang::t('error.csrf_invalid'));
-            return;
-        }
-
         $state = $this->magicLoginService->getAuthorizationState($token);
         if (($state['status'] ?? '') !== 'pending') {
             $this->renderAuthorizePage($server, $token, $this->messageForStatus((string) ($state['status'] ?? 'invalid')));
@@ -126,13 +110,14 @@ final class MagicLoginController
             $captcha = (string) ($post['captcha'] ?? '');
             if (!$this->captchaService->validateAndRotate($captcha)) {
                 $this->authService->recordFailedLoginAttemptForUsername($username);
+                LoginAuditService::record('magic_captcha', false, $username);
                 $error = $this->authService->isUsernameDisabled($username)
                     ? Lang::t('error.login_account_locked')
                     : Lang::t('error.captcha_invalid');
                 $this->renderAuthorizePage($server, $token, $error);
                 return;
             }
-            if (!$this->authService->login($username, $password)) {
+            if (!$this->authService->login($username, $password, 'magic_password')) {
                 $error = $this->authService->isUsernameDisabled($username)
                     ? Lang::t('error.login_account_locked')
                     : Lang::t('error.login_invalid');
@@ -170,7 +155,6 @@ final class MagicLoginController
             'statusMessage' => $this->messageForStatus($status),
             'error' => $error,
             'currentUser' => $user,
-            'csrfToken' => $this->csrfToken(),
             'captchaImageUrl' => 'captcha.php?v=' . rawurlencode((string) time()),
             'authEnabled' => true,
         ]);
@@ -193,51 +177,5 @@ final class MagicLoginController
         header('Content-Type: application/json; charset=UTF-8');
         header('Cache-Control: no-store');
         echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    }
-
-    private function csrfToken(): string
-    {
-        $this->ensureSessionStarted();
-        $token = (string) ($_SESSION['magic_login_csrf_token'] ?? '');
-        if ($token === '') {
-            $token = bin2hex(random_bytes(32));
-            $_SESSION['magic_login_csrf_token'] = $token;
-        }
-
-        return $token;
-    }
-
-    private function validateCsrfToken(string $token): bool
-    {
-        $this->ensureSessionStarted();
-        $expected = (string) ($_SESSION['magic_login_csrf_token'] ?? '');
-
-        return $expected !== '' && hash_equals($expected, $token);
-    }
-
-    private function isSameOriginPost(array $server): bool
-    {
-        $origin = trim((string) ($server['HTTP_ORIGIN'] ?? ''));
-        if ($origin === '') {
-            $origin = trim((string) ($server['HTTP_REFERER'] ?? ''));
-        }
-        if ($origin === '') {
-            return true;
-        }
-
-        $originHost = strtolower((string) (parse_url($origin, PHP_URL_HOST) ?? ''));
-        $currentHost = strtolower((string) ($server['HTTP_HOST'] ?? ''));
-        $currentHost = preg_replace('/:\d+$/', '', $currentHost) ?? $currentHost;
-
-        return $originHost !== '' && $currentHost !== '' && hash_equals($currentHost, $originHost);
-    }
-
-    private function ensureSessionStarted(): void
-    {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            return;
-        }
-
-        session_start();
     }
 }
